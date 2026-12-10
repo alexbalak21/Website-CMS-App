@@ -1,0 +1,188 @@
+# Java Training Plan (Junior-Mid, 7+3 Days)
+
+Built for a live Teams interview where the team got burned by a previous hire. The goal is not trivia or hard algorithms. The goal is writing boring, safe Java, explaining *why* a design holds up, and debugging from evidence instead of guessing.
+
+## Rules Before Day 1
+
+- Timebox each session to 75-90 minutes. Stop when the timer ends.
+- Write code without autocomplete crutches for at least 15 minutes per session.
+- Narrate before editing: state the goal, 3 edge cases, and the data shape.
+- Never catch `Exception` just to log and return `null`.
+- Treat "I don't know; here is how I'd verify it" as a passing move.
+
+## Schedule Overview
+
+| Day | Focus | Deliverable |
+| --- | --- | --- |
+| 1 | Collections, `equals`/`hashCode`, value types | 1 timed problem + `Money` / `OrderKey` value drill |
+| 2 | `Optional`, nulls, and boundary validation | Clean parser/lookup without `.get()` or `null` leaks |
+| 3 | Streams vs. loops | Same grouping task written both ways + trade-off note |
+| 4 | Exceptions and failure modes | Domain exceptions + no swallowed errors |
+| 5 | Manual DI (no Spring) | `OrderService` wired by hand with fake `PaymentClient` + `Clock` |
+| 6 | Immutability and concurrency traps | Fix shared mutable state + safe copy drill |
+| 7 | Mock Teams coding + refactor | 45-min screen-share drill + spoken explanations |
+| 8 | Buffer: test behavior, not mocks | Replace brittle mocks with a small in-memory fake |
+| 9 | Buffer: code-review triage | Read 100 messy lines and name only the top 3 risks |
+| 10 | Buffer: light warm-up | 1 easy map/string problem, review notes, stop |
+
+## Day 1: Collections, `equals`/`hashCode`, Value Types
+
+**Why it matters:** Hash-based collections silently break when equality is wrong or keys mutate.
+
+- [ ] Solve 1 timed array/map/string problem (25 min max).
+- [ ] Check 5 edge cases before running: empty, 1 element, duplicates, `null`, overflow.
+- [ ] Write a `record` for a composite key (for example, `TenantOrderKey(String tenantId, String orderId)`).
+- [ ] Intentionally break a mutable key in a `HashMap`: insert, mutate a field, look it up, watch it vanish.
+- [ ] Practice `Map.computeIfAbsent` and `Map.merge` for grouping/counting instead of manual `containsKey` checks.
+
+**Say out loud:** Why `hashCode` must stay consistent with `equals`, and why mutable `HashMap` keys are a bug.
+
+## Day 2: `Optional`, Nulls, and Boundary Validation
+
+**Why it matters:** Junior-mid code often pushes `null` checks three layers deep instead of stopping bad data at the edge.
+
+- [ ] Refactor a method returning `null` to return `Optional<T>`.
+- [ ] Remove any `Optional` used as a field or method parameter.
+- [ ] Replace `opt.get()` with `orElseThrow(...)`, `map(...)`, or explicit branching.
+- [ ] Validate inputs once at the entry boundary (blank strings, negative amounts, `null` lists).
+- [ ] Know the trap: `List.copyOf(list)` and `Map.of(...)` throw `NullPointerException` on `null`.
+
+**Say out loud:** Why `Optional` is a return-type signal for "might be absent," not a replacement for every `if`.
+
+## Day 3: Streams vs. Loops
+
+**Why it matters:** Over-nested streams look clever and fail fast during live debugging.
+
+- [ ] Implement "filter valid orders, group by customer, sum totals" with a stream.
+- [ ] Implement the exact same logic with a plain `for` loop.
+- [ ] Deliberately add two messy requirements (partial failure logging + running cap). Switch to a loop and explain why.
+- [ ] Check collector traps: `Collectors.toMap` throws `IllegalStateException` on duplicate keys unless you pass a merge function.
+
+**Say out loud:** Streams shine on linear `filter -> map -> collect`; loops win when branching, state, or debugging gets awkward.
+
+## Day 4: Exceptions and Failure Modes
+
+**Why it matters:** Swallowed exceptions turn a 2-minute fix into an hour of chasing the wrong line.
+
+- [ ] Define 2 small domain exceptions (for example, `OrderNotFoundException`, `InvalidOrderStateException`).
+- [ ] Decide checked vs. unchecked and defend the choice in two sentences.
+- [ ] Remove every `catch (Exception e) { log...; return null; }` in your practice code.
+- [ ] Preserve cause when wrapping: `throw new PaymentFailedException("charge failed", ex);`.
+- [ ] Check state transitions explicitly (`if (order.status() != DRAFT) throw ...`) instead of hoping callers behave.
+
+**Say out loud:** Fail fast with context; only catch where you can recover, translate, or add boundary info.
+
+## Day 5: Manual DI (No Spring Allowed)
+
+**Why it matters:** Once you wire classes by hand, Spring stops feeling like magic annotation soup.
+
+```java
+public interface PaymentClient {
+  Receipt charge(String orderId, long cents);
+}
+
+public final class OrderService {
+  private final PaymentClient payments;
+  private final Clock clock;
+
+  public OrderService(PaymentClient payments, Clock clock) {
+    this.payments = payments;
+    this.clock = clock;
+  }
+}
+```
+
+- [ ] Write `OrderService` with constructor injection and `final` fields.
+- [ ] Write a 10-line in-memory `FakePaymentClient` (no mocking library).
+- [ ] Test `OrderService` with `Clock.fixed(...)` so time never flakes.
+- [ ] Add a second `PaymentClient` implementation and switch it in `main()` without editing `OrderService`.
+- [ ] List 3 things that should stay `new` instead of being injected (DTOs, value objects, local builders).
+
+**Say out loud:** Constructor injection does not delete the dependency; it stops `OrderService` from knowing how to build it.
+
+## Day 6: Immutability and Concurrency Traps
+
+**Why it matters:** Singletons and shared collections turn local habits into race conditions.
+
+- [ ] Fix a class that exposes its internal `private final List<Item> items` via `getItems()`.
+- [ ] Replace a shared `HashMap` updated across threads with `ConcurrentHashMap` and atomic updates (`merge` / `compute`).
+- [ ] Spot why `if (!map.containsKey(k)) map.put(k, v)` still races even on `ConcurrentHashMap`.
+- [ ] Run two slow calls with `CompletableFuture.supplyAsync`, add a timeout (`orTimeout`), and handle failure cleanly.
+- [ ] Explain why `ForkJoinPool.commonPool()` is a poor place for heavy blocking I/O.
+
+**Say out loud:** Singleton means one instance, not thread-safe.
+
+## Day 7: Mock Teams Session (45 Minutes)
+
+Simulate the call: one clean window, larger font, notifications off.
+
+| Minutes | Task |
+| --- | --- |
+| 0-5 | Restate prompt, ask 2 clarifying questions, list 3 edge cases |
+| 5-25 | Build a small service method + state transition + edge handling |
+| 25-35 | Write 2 plain unit tests with a fake and fixed `Clock` |
+| 35-45 | Answer follow-ups out loud: DI, error handling, one thing you'd refactor next |
+
+- [ ] Pause before typing instead of filling silence with random code.
+- [ ] Read the full stack trace (especially `Caused by:`) before changing a line.
+
+## Days 8-10: Buffer (Only Polish)
+
+### Day 8: Behavior Tests Over Mock Scripts
+
+- [ ] Take one test with 4+ stubbed calls and rewrite it against a small in-memory fake.
+- [ ] Assert outcomes (saved state, returned value, thrown exception), not internal call order.
+
+### Day 9: Code-Review Triage
+
+- [ ] Read ~100 lines of mediocre Java.
+- [ ] Pick only the **top 3 risks** (data corruption, silent failure, hidden coupling). Ignore formatting nitpicks.
+- [ ] State one safe incremental step for each risk instead of "rewrite it."
+
+### Day 10: Light Warm-Up, Then Stop
+
+- [ ] Do 1 easy map/string problem (15-20 min).
+- [ ] Re-read your 1-sentence answers for DI, `equals`/`hashCode`, streams vs. loops, and exceptions.
+- [ ] Close the laptop early. Fatigue looks like hesitation on Teams.
+
+## 15-Minute Refactor Drill (Use on Days 1, 4, or 7)
+
+Refactor this without changing behavior:
+
+```java
+public class DiscountCalculator {
+  public List<String> logs = new ArrayList<>();
+
+  public double calc(String type, double amount, boolean vip) {
+    try {
+      if (type.equals("SEASONAL")) {
+        double d = amount * 0.1;
+        if (vip) d += amount * 0.05;
+        logs.add("seasonal:" + d);
+        return amount - d;
+      } else if (type.equals("CLEARANCE")) {
+        logs.add("clearance");
+        return amount * 0.5;
+      }
+      return amount;
+    } catch (Exception e) {
+      return 0;
+    }
+  }
+}
+```
+
+Issues to call out before editing:
+
+1. `type.equals(...)` throws `NullPointerException` when `type` is `null`.
+2. `catch (Exception e) { return 0; }` turns a bug into a free order.
+3. Public mutable `logs` mixes side effects into a calculation.
+4. `double` for money invites rounding drift (call it out, even if you keep the signature for compatibility).
+5. Negative `amount` is silently accepted.
+
+## Ready-to-Use Spoken Answers
+
+- **DI:** "Putting it in the constructor doesn't remove the dependency—it keeps the service from knowing how to build it. In prod wiring supplies the real client; in tests I pass a fake."
+- **Streams:** "I use streams for straight `filter -> map -> collect`. Once branching or failure handling gets messy, a loop is clearer to read and debug."
+- **Exceptions:** "I validate at the boundary and fail with context. Catching `Exception` to return `null` or `0` just hides the bug."
+- **When stuck:** "Before guessing, I'd check the input values, the full `Caused by` chain, and any shared mutable state."
